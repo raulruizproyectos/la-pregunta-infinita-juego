@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""La Pregunta Infinita — juego público (v15).
+"""La Pregunta Infinita — juego público (v22 seguridad).
 
 Sirve la aplicación web de La Pregunta Infinita (portada cristal,
 tarjetas con banners y DEVORA con HUD COLAPSO/misión) y guarda el
 ranking en SQLite dentro de DATA_DIR (/data en EasyPanel).
 Sin datos personales: solo el nombre que escriba cada jugador.
 """
-import json, os, re, sqlite3, time
+import ipaddress, json, os, re, sqlite3, threading, time
 from datetime import datetime, timezone
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
@@ -69,13 +69,16 @@ def leaderboard(mode, day):
 
 def submit_score(args, ip):
     now = time.time()
+    if len(last_post) > 1000:  # limpieza: no crecer sin límite
+        for k in [k for k, t in last_post.items() if now - t > 60]:
+            del last_post[k]
     if now - last_post.get(ip, 0) < 3:
         raise ValueError("Espera unos segundos antes de guardar otra puntuación.")
     name = re.sub(r"[<>\x00-\x1f]", "", str(args.get("name", ""))).strip()[:24]
     mode = args.get("mode")
     score, level = args.get("score"), args.get("level")
     day, duration = args.get("day"), args.get("durationSec")
-    if len(name) < 2 or any(b in name.lower() for b in BAD):
+    if len(name) < 2 or any(b in name.lower() for b in BAD) or re.search(r"https?://|www\.", name.lower()):
         raise ValueError("Escribe un nombre de al menos 2 caracteres")
     if mode not in MODES:
         raise ValueError("Modo no válido")
@@ -110,16 +113,36 @@ def submit_score(args, ip):
     return {"id": cur.lastrowid, "rank": rank, "total": total}
 
 
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' data:; font-src 'self' data:; connect-src 'self'; "
+       "media-src 'self' data:; object-src 'none'; base-uri 'self'; "
+       "form-action 'self'; frame-ancestors 'none'")
+
+
 class H(SimpleHTTPRequestHandler):
+    server_version = "LaPreguntaInfinita"
+    sys_version = ""
+    timeout = 10  # conexiones colgadas fuera
+
     def __init__(self, *a, **k):
         super().__init__(*a, directory=ROOT, **k)
 
     def log_message(self, *a):
         pass
 
+    def list_directory(self, path):  # sin listado de carpetas
+        self.send_error(404)
+        return None
+
     def end_headers(self):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", CSP)
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Permissions-Policy",
+                         "camera=(), microphone=(), geolocation=(), payment=()")
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Strict-Transport-Security", "max-age=31536000")
         if urlparse(self.path).path.startswith("/assets/"):
             self.send_header("Cache-Control", "public, max-age=604800")
         else:
@@ -137,7 +160,7 @@ class H(SimpleHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         if u.path == "/healthz":
-            return self.send_json({"ok": True, "version": "v21-fondo-visible", "questions": 100})
+            return self.send_json({"ok": True, "version": "v22-seguridad", "questions": 100})
         if u.path == "/api/ranking":  # compatibilidad v<=14
             mode = parse_qs(u.query).get("mode", ["preguntas"])[0]
             mode = {"colapso": "libre"}.get(mode, mode)
@@ -153,7 +176,14 @@ class H(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
-        ip = self.headers.get("X-Forwarded-For", self.client_address[0]).split(",")[0].strip()
+        ip = self.client_address[0]
+        xff = self.headers.get("X-Forwarded-For", "")
+        if xff:
+            cand = xff.split(",")[-1].strip()
+            try:
+                ip = str(ipaddress.ip_address(cand))
+            except ValueError:
+                pass
         try:
             n = int(self.headers.get("Content-Length", "0"))
             if n <= 0 or n > 4000:
@@ -191,7 +221,29 @@ class H(SimpleHTTPRequestHandler):
         return self.send_json({"error": "no"}, 404)
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 64
+    _slots = threading.BoundedSemaphore(64)
+
+    def process_request(self, request, client_address):
+        if not self._slots.acquire(timeout=5):
+            request.close()
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
+
+
 if __name__ == "__main__":
     db().close()
     print(f"Escuchando en {PORT}", flush=True)
-    ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()
+    Server(("0.0.0.0", PORT), H).serve_forever()
