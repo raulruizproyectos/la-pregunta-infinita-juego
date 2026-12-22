@@ -18,3 +18,33 @@ html,body{overflow-x:clip}
 @media (min-width:640px){.landing-section>header,.landing-section>p{padding-left:max(24px,env(safe-area-inset-left));padding-right:max(24px,env(safe-area-inset-right))}}
 /* Clasificacion y secciones alineadas con el ancho del hero en escritorio */
 @media (min-width:1024px){.page-col{width:min(100%,1052px)}}
+
+/* v17 fondo continuo: una sola nebulosa estrellada detras de toda la pagina.
+   Sin corte al acabar la galaxia del hero ni al entrar en Preguntas:
+   el contenedor raiz deja de pintar fondo solido y la galaxia se funde
+   en un tramo largo con la misma nebulosa que sigue debajo. */
+html{background:#05060f}
+body{background:#05060f}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+radial-gradient(1px 1px at 22px 34px,rgba(255,255,255,.85),transparent 60%),
+radial-gradient(1px 1px at 130px 90px,rgba(205,214,255,.7),transparent 60%),
+radial-gradient(1.5px 1.5px at 70px 150px,rgba(246,217,138,.8),transparent 60%),
+radial-gradient(1px 1px at 190px 40px,rgba(255,255,255,.55),transparent 60%),
+radial-gradient(1.5px 1.5px at 240px 180px,rgba(180,200,255,.65),transparent 60%),
+radial-gradient(1px 1px at 40px 220px,rgba(255,255,255,.6),transparent 60%),
+radial-gradient(1200px 700px at 85% -10%,rgba(87,230,255,.14),transparent 62%),
+radial-gradient(1000px 800px at -10% 25%,rgba(179,136,255,.20),transparent 62%),
+radial-gradient(900px 700px at 105% 55%,rgba(255,122,217,.10),transparent 62%),
+radial-gradient(1000px 800px at 50% 115%,rgba(232,182,76,.13),transparent 62%),
+radial-gradient(1400px 900px at 50% 40%,rgba(38,48,110,.55),transparent 70%),
+linear-gradient(180deg,#070a1e 0%,#05060f 45%,#080a20 100%);
+background-size:260px 260px,340px 340px,420px 420px,300px 300px,480px 480px,380px 380px,auto,auto,auto,auto,auto,auto}
+.hatch-space-root[data-hatch-space-root]{background:transparent}
+.landing-section,main{background:transparent}
+/* La galaxia del hero se funde en 560px con la nebulosa continua */
+.landing-menu .parallax-bg{bottom:-160px;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 160px,#000 calc(100% - 560px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 160px,#000 calc(100% - 560px),transparent 100%)}
+.landing-menu>div:nth-child(2){bottom:-160px;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 160px,#000 calc(100% - 560px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 160px,#000 calc(100% - 560px),transparent 100%)}
+/* Fuera la banda oscura del borde inferior del hero */
+.landing-menu>div:nth-child(3){height:420px;background-image:linear-gradient(to top,rgba(5,6,15,.28),transparent)}
+/* Preguntas: mismo fondo continuo, sin franja propia ni corte arriba */
+.landing-quiz{background:transparent}
