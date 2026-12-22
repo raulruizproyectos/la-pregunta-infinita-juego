@@ -63,6 +63,7 @@ Estamos en varias redes para que cada persona nos siga donde le resulte más có
 - Ranking SQLite.
 - Docker para despliegue reproducible.
 - Diseño responsive para móvil y escritorio, con audio generado en el navegador.
+- Portada como landing completa a página entera, sin ventana interna ni desplazamiento anidado: cabecera, juegos, clasificación y redes fluyen en un solo scroll, igual en móvil y en ordenador.
 
 ## Ejecutar en local
 
@@ -83,7 +84,7 @@ curl http://localhost:8080/healthz
 Respuesta esperada:
 
 ```json
-{"ok": true, "version": "v15-space", "questions": 100}
+{"ok": true, "version": "v16-landing", "questions": 100}
 ```
 
 ## Ejecutar con Docker
@@ -123,4 +124,4 @@ Las actualizaciones futuras se hacen subiendo los cambios a `main` y volviendo a
 
 ## Estado
 
-Versión preparada: **v15**. La web pública puede seguir mostrando una versión anterior hasta completar el despliegue desde GitHub y verificar `/healthz`.
+Versión preparada: **v16**. La web pública puede seguir mostrando una versión anterior hasta completar el despliegue desde GitHub y verificar `/healthz`.
