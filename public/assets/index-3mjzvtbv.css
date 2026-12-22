@@ -80,3 +80,20 @@ background-size:260px 260px,340px 340px,420px 420px,300px 300px,480px 480px,380p
 /* En DEVORA el tablero manda: fondo atenuado en los margenes */
 body:has(canvas)::after{opacity:.42;filter:brightness(.72) saturate(.9)}
 @media (prefers-reduced-motion:reduce){body::after{animation:none}}
+
+/* v19 fondo visible: la galaxia fija de v18 quedaba DETRAS del fondo
+   solido del body (z-index negativo pinta bajo el fondo del body) y por
+   eso la publica se veia negra, sin fondo. El body pasa a transparente:
+   el lienzo oscuro lo pone html y la galaxia/estrellas quedan encima,
+   como en la tarjeta. Velo mas ligero para que la galaxia se vea. */
+body{background:transparent}
+body::after{opacity:.92}
+body::before{background:
+radial-gradient(1px 1px at 22px 34px,rgba(255,255,255,.85),transparent 60%),
+radial-gradient(1px 1px at 130px 90px,rgba(205,214,255,.7),transparent 60%),
+radial-gradient(1.5px 1.5px at 70px 150px,rgba(246,217,138,.8),transparent 60%),
+radial-gradient(1px 1px at 190px 40px,rgba(255,255,255,.55),transparent 60%),
+radial-gradient(1.5px 1.5px at 240px 180px,rgba(180,200,255,.65),transparent 60%),
+radial-gradient(1px 1px at 40px 220px,rgba(255,255,255,.6),transparent 60%),
+linear-gradient(180deg,rgba(3,4,12,.14) 0%,rgba(3,4,12,.28) 45%,rgba(3,4,12,.42) 100%);
+background-size:260px 260px,340px 340px,420px 420px,300px 300px,480px 480px,380px 380px,auto}
