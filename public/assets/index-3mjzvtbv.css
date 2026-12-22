@@ -105,3 +105,14 @@ body::after{z-index:0;opacity:.95}
 body::before{z-index:1}
 [data-generated-space-root]{position:relative;z-index:2;background:transparent}
 body:has(canvas)::after{opacity:.5}
+
+/* v21 fondo visible de verdad: la raiz .hatch-space-root pintaba fondo
+   opaco var(--bg)=#05060f con MAS especificidad (:root:not(...) .hatch...)
+   que el override transparente, tapando la galaxia fija. Por eso negro
+   en v18/v19 y tambien lo habria sido en v20. */
+.hatch-space-root[data-hatch-space-root],
+[data-generated-space-root],
+.landing-section,main,.landing-menu,.landing-quiz{background:transparent!important}
+body::after{z-index:0;opacity:.95}
+body::before{z-index:1}
+[data-generated-space-root]{position:relative;z-index:2}
