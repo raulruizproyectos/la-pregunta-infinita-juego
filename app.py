@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""La Pregunta Infinita — juego público (v15).
+
+Sirve la aplicación web de La Pregunta Infinita (portada cristal,
+tarjetas con banners y DEVORA con HUD COLAPSO/misión) y guarda el
+ranking en SQLite dentro de DATA_DIR (/data en EasyPanel).
+Sin datos personales: solo el nombre que escriba cada jugador.
+"""
+import json, os, re, sqlite3, time
+from datetime import datetime, timezone
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs
+
+PORT = int(os.environ.get("PORT", "8080"))
+DATA = os.environ.get("DATA_DIR", "/data")
+os.makedirs(DATA, exist_ok=True)
+DB = os.path.join(DATA, "ranking.db")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "public")
+BAD = ["puta", "puto", "mierda", "cabron", "cabrón", "fuck", "shit", "nazi", "hitler"]
+MODES = ("libre", "diario", "preguntas")
+last_post = {}
+
+
+def db():
+    c = sqlite3.connect(DB)
+    c.row_factory = sqlite3.Row
+    c.execute("""CREATE TABLE IF NOT EXISTS scores(
+      id INTEGER PRIMARY KEY, name TEXT, mode TEXT, score INTEGER,
+      correct INTEGER, total INTEGER, created INTEGER)""")
+    cols = {r[1] for r in c.execute("PRAGMA table_info(scores)")}
+    for col, ddl in (("level", "INTEGER DEFAULT 0"), ("day", "TEXT"),
+                     ("duration", "INTEGER DEFAULT 0")):
+        if col not in cols:
+            c.execute(f"ALTER TABLE scores ADD COLUMN {col} {ddl}")
+    c.commit()
+    return c
+
+
+def mode_filter(mode, day):
+    """Filas que cuentan para un modo. Las puntuaciones antiguas de
+    DEVORA (mode='colapso', v<=14) cuentan como modo libre."""
+    if mode == "libre":
+        return "mode IN ('libre','colapso')", []
+    if day:
+        return "mode=? AND day=?", [mode, day]
+    return "mode=?", [mode]
+
+
+def leaderboard(mode, day):
+    where, params = mode_filter(mode, day)
+    c = db()
+    rows = c.execute(
+        f"""SELECT id,name,score,COALESCE(NULLIF(level,0),correct,0) AS level,mode,day,created
+            FROM scores WHERE {where}
+            ORDER BY score DESC, created ASC LIMIT 10""", params).fetchall()
+    total = c.execute(f"SELECT COUNT(*) n FROM scores WHERE {where}", params).fetchone()["n"]
+    c.close()
+    return {
+        "scores": [{
+            "id": r["id"], "name": r["name"], "score": r["score"],
+            "level": r["level"] or 0,
+            "mode": "libre" if r["mode"] == "colapso" else r["mode"],
+            "day": r["day"],
+            "created_at": datetime.fromtimestamp(r["created"] or 0, timezone.utc).isoformat(),
+        } for r in rows],
+        "total": total,
+    }
+
+
+def submit_score(args, ip):
+    now = time.time()
+    if now - last_post.get(ip, 0) < 3:
+        raise ValueError("Espera unos segundos antes de guardar otra puntuación.")
+    name = re.sub(r"[<>\x00-\x1f]", "", str(args.get("name", ""))).strip()[:24]
+    mode = args.get("mode")
+    score, level = args.get("score"), args.get("level")
+    day, duration = args.get("day"), args.get("durationSec")
+    if len(name) < 2 or any(b in name.lower() for b in BAD):
+        raise ValueError("Escribe un nombre de al menos 2 caracteres")
+    if mode not in MODES:
+        raise ValueError("Modo no válido")
+    if not all(isinstance(x, int) and not isinstance(x, bool) for x in (score, level, duration)):
+        raise ValueError("Puntuación no válida")
+    if not (0 <= score <= 2_000_000 and 0 <= level <= 200 and 3 <= duration <= 7200):
+        raise ValueError("Puntuación fuera de rango")
+    if day is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(day)):
+        raise ValueError("Fecha no válida")
+    # Plausibilidad de puntuaciones: quiz máx. 750 y nivel = aciertos;
+    # DEVORA nivel = clase de agujero negro (1..7).
+    max_score = 750 if mode == "preguntas" else 1200 + duration * 420
+    max_level = 5 if mode == "preguntas" else 7
+    if score > max_score or level > max_level:
+        raise ValueError("Esa puntuación no encaja con la partida. Juega otra y vuelve a intentarlo.")
+    if mode != "libre" and not day:
+        raise ValueError("Falta el día del desafío.")
+    last_post[ip] = now
+    c = db()
+    cur = c.execute(
+        "INSERT INTO scores(name,mode,score,correct,total,created,level,day,duration)"
+        " VALUES(?,?,?,?,?,?,?,?,?)",
+        (name, mode, score, level, 5 if mode == "preguntas" else 0,
+         int(now), level, None if mode == "libre" else day, duration))
+    c.commit()
+    where, params = mode_filter(mode, day)
+    rank = c.execute(
+        f"SELECT COUNT(*)+1 r FROM scores WHERE {where} AND score>?",
+        params + [score]).fetchone()["r"]
+    total = c.execute(f"SELECT COUNT(*) n FROM scores WHERE {where}", params).fetchone()["n"]
+    c.close()
+    return {"id": cur.lastrowid, "rank": rank, "total": total}
+
+
+class H(SimpleHTTPRequestHandler):
+    def __init__(self, *a, **k):
+        super().__init__(*a, directory=ROOT, **k)
+
+    def log_message(self, *a):
+        pass
+
+    def end_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        if urlparse(self.path).path.startswith("/assets/"):
+            self.send_header("Cache-Control", "public, max-age=604800")
+        else:
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
+    def send_json(self, obj, code=200):
+        b = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        if u.path == "/healthz":
+            return self.send_json({"ok": True, "version": "v15-space", "questions": 100})
+        if u.path == "/api/ranking":  # compatibilidad v<=14
+            mode = parse_qs(u.query).get("mode", ["preguntas"])[0]
+            mode = {"colapso": "libre"}.get(mode, mode)
+            if mode not in MODES:
+                mode = "preguntas"
+            data = leaderboard(mode, None)
+            return self.send_json({"ranking": [
+                {"name": s["name"], "score": s["score"], "correct": s["level"],
+                 "total": 5 if mode == "preguntas" else 0} for s in data["scores"]]})
+        if u.path == "/":
+            self.path = "/index.html"
+        return super().do_GET()
+
+    def do_POST(self):
+        path = urlparse(self.path).path
+        ip = self.headers.get("X-Forwarded-For", self.client_address[0]).split(",")[0].strip()
+        try:
+            n = int(self.headers.get("Content-Length", "0"))
+            if n <= 0 or n > 4000:
+                raise ValueError("Datos no válidos")
+            d = json.loads(self.rfile.read(n))
+        except Exception:
+            return self.send_json({"error": "Datos no válidos"}, 400)
+        if path == "/actions":  # protocolo principal de la aplicación
+            action, args = d.get("action"), d.get("args") or {}
+            try:
+                if action == "leaderboard":
+                    mode = args.get("mode")
+                    if mode not in MODES:
+                        raise ValueError("Modo no válido")
+                    day = args.get("day")
+                    if day is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(day)):
+                        raise ValueError("Fecha no válida")
+                    return self.send_json({"data": leaderboard(mode, day)})
+                if action == "submitScore":
+                    return self.send_json({"data": submit_score(args, ip)})
+                return self.send_json({"error": "Acción no válida"}, 404)
+            except ValueError as e:
+                return self.send_json({"error": str(e)}, 400)
+        if path == "/api/score":  # compatibilidad v<=14
+            mode = {"colapso": "libre"}.get(d.get("mode"), d.get("mode"))
+            try:
+                r = submit_score({
+                    "name": d.get("name"), "mode": mode, "score": d.get("score"),
+                    "level": d.get("correct", 0), "day": None,
+                    "durationSec": max(3, int(d.get("durationSec", 60))),
+                }, ip)
+                return self.send_json({"ok": True, "rank": r["rank"]})
+            except (ValueError, TypeError) as e:
+                return self.send_json({"error": str(e)}, 400)
+        return self.send_json({"error": "no"}, 404)
+
+
+if __name__ == "__main__":
+    db().close()
+    print(f"Escuchando en {PORT}", flush=True)
+    ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()
