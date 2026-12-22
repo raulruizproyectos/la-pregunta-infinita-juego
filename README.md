@@ -84,7 +84,7 @@ curl http://localhost:8080/healthz
 Respuesta esperada:
 
 ```json
-{"ok": true, "version": "v19-fondo-visible", "questions": 100}
+{"ok": true, "version": "v20-fondo-fijo-visible", "questions": 100}
 ```
 
 ## Ejecutar con Docker

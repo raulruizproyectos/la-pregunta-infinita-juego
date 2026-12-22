@@ -97,3 +97,11 @@ radial-gradient(1.5px 1.5px at 240px 180px,rgba(180,200,255,.65),transparent 60%
 radial-gradient(1px 1px at 40px 220px,rgba(255,255,255,.6),transparent 60%),
 linear-gradient(180deg,rgba(3,4,12,.14) 0%,rgba(3,4,12,.28) 45%,rgba(3,4,12,.42) 100%);
 background-size:260px 260px,340px 340px,420px 420px,300px 300px,480px 480px,380px 380px,auto}
+
+/* v20: sin z-index negativo (quedaba bajo el lienzo y se veia negro).
+   Galaxia fija z0, estrellas/velo z1, app z2 transparente encima. */
+html,body{background:#05060f}
+body::after{z-index:0;opacity:.95}
+body::before{z-index:1}
+[data-generated-space-root]{position:relative;z-index:2;background:transparent}
+body:has(canvas)::after{opacity:.5}
