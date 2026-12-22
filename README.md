@@ -84,7 +84,7 @@ curl http://localhost:8080/healthz
 Respuesta esperada:
 
 ```json
-{"ok": true, "version": "v18-fondo-fijo", "questions": 100}
+{"ok": true, "version": "v19-fondo-visible", "questions": 100}
 ```
 
 ## Ejecutar con Docker
@@ -124,4 +124,4 @@ Las actualizaciones futuras se hacen subiendo los cambios a `main` y volviendo a
 
 ## Estado
 
-Versión preparada: **v18**. La web pública puede seguir mostrando una versión anterior hasta completar el despliegue desde GitHub y verificar `/healthz`.
+Versión preparada: **v19**. La web pública puede seguir mostrando una versión anterior hasta completar el despliegue desde GitHub y verificar `/healthz`.
