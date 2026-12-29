@@ -34,7 +34,7 @@ Requiere Python 3.12 o compatible:
 PORT=8080 DATA_DIR=./data python3 app.py
 ```
 
-Después abre `http://localhost:8080`. Estado: `/healthz` responde `{"ok": true, "version": "v27-reto"}`.
+Después abre `http://localhost:8080`. Estado: `/healthz` responde `{"ok": true, "version": "v28-mision"}`.
 
 ## Ejecutar con Docker
 
