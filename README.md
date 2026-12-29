@@ -14,6 +14,8 @@ Un viaje de dos minutos en nave: la Tierra de noche, Júpiter, los anillos de Sa
 
 Pasa cerca de los planetas para coger velocidad: cuanto más te acercas, más corres; si te acercas demasiado, caes. Dos relojes comparan el tiempo a bordo y en la Tierra.
 
+También hay un juego de preguntas: cinco frases por partida, de una lista de 67, para distinguir hecho, hipótesis y filosofía.
+
 La canción del canal suena de fondo solo si se toca el altavoz.
 
 Cada afirmación lleva su sello:
@@ -32,7 +34,7 @@ Requiere Python 3.12 o compatible:
 PORT=8080 DATA_DIR=./data python3 app.py
 ```
 
-Después abre `http://localhost:8080`. Estado: `/healthz` responde `{"ok": true, "version": "v24-musica"}`.
+Después abre `http://localhost:8080`. Estado: `/healthz` responde `{"ok": true, "version": "v25-preguntas"}`.
 
 ## Ejecutar con Docker
 

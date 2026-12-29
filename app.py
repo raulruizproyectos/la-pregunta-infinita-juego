@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""La Pregunta Infinita — web pública (v24 música).
+"""La Pregunta Infinita — web pública (v25 preguntas).
 
 Sirve la portada con «El viaje» y conserva el ranking de versiones
 anteriores en SQLite dentro de DATA_DIR (/data en EasyPanel).
@@ -217,7 +217,7 @@ class H(SimpleHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         if u.path == "/healthz":
-            return self.send_json({"ok": True, "version": "v24-musica"})
+            return self.send_json({"ok": True, "version": "v25-preguntas"})
         if u.path == "/api/ranking":  # compatibilidad v<=14
             mode = parse_qs(u.query).get("mode", ["preguntas"])[0]
             mode = {"colapso": "libre"}.get(mode, mode)
