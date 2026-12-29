@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""La Pregunta Infinita — web pública (v23 viaje).
+"""La Pregunta Infinita — web pública (v24 música).
 
 Sirve la portada con «El viaje» y conserva el ranking de versiones
 anteriores en SQLite dentro de DATA_DIR (/data en EasyPanel).
@@ -138,7 +138,7 @@ def carga_textos():
 
 class H(SimpleHTTPRequestHandler):
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
-                      ".webp": "image/webp", ".woff2": "font/woff2"}
+                      ".webp": "image/webp", ".woff2": "font/woff2", ".mp3": "audio/mpeg"}
     server_version = "LaPreguntaInfinita"
     sys_version = ""
     timeout = 10  # conexiones colgadas fuera
@@ -217,7 +217,7 @@ class H(SimpleHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         if u.path == "/healthz":
-            return self.send_json({"ok": True, "version": "v23-viaje"})
+            return self.send_json({"ok": True, "version": "v24-musica"})
         if u.path == "/api/ranking":  # compatibilidad v<=14
             mode = parse_qs(u.query).get("mode", ["preguntas"])[0]
             mode = {"colapso": "libre"}.get(mode, mode)
