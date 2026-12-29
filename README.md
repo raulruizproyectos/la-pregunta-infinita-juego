@@ -1,4 +1,4 @@
-# La Pregunta Infinita — Juego
+# La Pregunta Infinita
 
 **Un dato. Una pregunta infinita.**
 
@@ -6,64 +6,21 @@ La Pregunta Infinita es un proyecto de divulgación hecho por apasionados de est
 
 Publicamos vídeos cortos y contenido en redes sociales sobre ciencia, física cuántica, astronomía y cosmología, conciencia, filosofía, el universo, el tiempo y la realidad.
 
-Este repositorio contiene la página web del juego de La Pregunta Infinita: una forma sencilla y divertida de seguir explorando esos temas desde el móvil, la tableta o el ordenador. Dos formas de jugar, un mismo universo: pensar… y devorar.
+Este repositorio contiene su página web: una portada con **El viaje**, un dato con su fuente y su pregunta, vídeos y redes. Funciona en móvil, tableta y ordenador, sin instalar nada y sin registro.
 
-## Jugar
+## El viaje
 
-👉 **https://n8n-pregunta-infinita-juego.b5xbaf.easypanel.host/**
+Un viaje de dos minutos en nave: la Tierra de noche, Júpiter, los anillos de Saturno, un agujero de gusano, un agujero negro y un mundo desconocido. Se maneja con un dedo, el ratón o las flechas.
 
-Funciona en móvil, tableta y ordenador, sin instalar nada.
+Pasa cerca de los planetas para coger velocidad: cuanto más te acercas, más corres; si te acercas demasiado, caes. Dos relojes comparan el tiempo a bordo y en la Tierra.
 
-## Los dos juegos
+Cada afirmación lleva su sello:
 
-### Preguntas de hoy
+- **HECHO**: está comprobado.
+- **HIPÓTESIS**: podría ser; falta probarlo.
+- **FILOSOFÍA**: es una idea para pensar.
 
-Cinco preguntas al día para distinguir qué está comprobado, qué podría ser y qué es una idea para pensar:
-
-- **HECHO** — está comprobado.
-- **HIPÓTESIS** — podría ser; falta probarlo.
-- **FILOSOFÍA** — es una idea para pensar.
-
-Hay **100 preguntas** repartidas en cinco temas. Cada sesión muestra cinco y rota sin repetir hasta completar el ciclo. El juego guarda los aciertos por tema y por tipo de respuesta.
-
-### DEVORA
-
-Eres un agujero negro desde el primer segundo. Devora asteroides, planetas y estrellas, crece de etapa en etapa y cómete a los agujeros negros rivales cuando igualas o superas su masa.
-
-Incluye:
-
-- tres corazones e impacto sin bloqueo;
-- impulso con botón, doble toque o tecla Espacio;
-- escudo, imán gravitatorio y tiempo lento;
-- misiones cortas, combos y eventos cósmicos;
-- aviso cuando se acerca un rival mayor;
-- mecánica **COLAPSO**: 90 segundos por etapa, devorar suma tiempo y subir de etapa reinicia el reloj;
-- pantalla final de **GAME OVER** y ranking.
-
-## Ranking y privacidad
-
-El ranking es compartido y se guarda en SQLite. Solo se almacena el nombre que escribe cada jugador, el modo, la puntuación, el nivel, la duración y la fecha de la partida. No se piden cuentas, correos ni datos personales.
-
-El servidor limita nombres, puntuaciones imposibles y envíos repetidos para reducir trampas y saturación.
-
-## Seguir La Pregunta Infinita
-
-Estamos en varias redes para que cada persona nos siga donde le resulte más cómodo:
-
-- Instagram: https://www.instagram.com/la_pregunta_infinita/
-- YouTube: https://www.youtube.com/@la_pregunta_infinita
-- TikTok: https://www.tiktok.com/@la_pregunta_infinita
-- Threads: https://www.threads.com/@la_pregunta_infinita
-- X: https://x.com/PreguntaInf
-
-## Tecnología
-
-- Frontend web compilado en `public/`.
-- Servidor Python 3.12 sin dependencias externas en `app.py`.
-- Ranking SQLite.
-- Docker para despliegue reproducible.
-- Diseño responsive para móvil y escritorio, con audio generado en el navegador.
-- Portada como landing completa a página entera, sin ventana interna ni desplazamiento anidado: cabecera, juegos, clasificación y redes fluyen en un solo scroll, igual en móvil y en ordenador.
+Es un modelo artístico con distancias acortadas. Los hallazgos se guardan solo en el dispositivo de cada persona.
 
 ## Ejecutar en local
 
@@ -73,55 +30,19 @@ Requiere Python 3.12 o compatible:
 PORT=8080 DATA_DIR=./data python3 app.py
 ```
 
-Después abre `http://localhost:8080`.
-
-Comprobación de estado:
-
-```bash
-curl http://localhost:8080/healthz
-```
-
-Respuesta esperada:
-
-```json
-{"ok": true, "version": "v20-fondo-fijo-visible", "questions": 100}
-```
+Después abre `http://localhost:8080`. Estado: `/healthz` responde `{"ok": true, "version": "v23-viaje"}`.
 
 ## Ejecutar con Docker
 
 ```bash
-docker build -t la-pregunta-infinita-juego .
-docker run --rm -p 8080:8080 -v pregunta-infinita-data:/data la-pregunta-infinita-juego
+docker build -t la-pregunta-infinita .
+docker run --rm -p 8080:8080 -v pregunta-infinita-data:/data la-pregunta-infinita
 ```
 
-La aplicación escucha en el puerto **8080** y guarda el ranking en **`/data`**. Ese volumen debe conservarse entre despliegues para no perder las puntuaciones.
+Escucha en el puerto **8080**. El volumen **`/data`** guarda el ranking de versiones anteriores y debe conservarse entre despliegues.
 
-## Desplegar en EasyPanel desde GitHub
+`PUBLIC_URL` (opcional) fija la dirección que sale al compartir el enlace, por ejemplo `https://ejemplo.org`. Sin ella se usa la del propio servidor.
 
-1. En EasyPanel, abre el servicio `pregunta-infinita-juego`.
-2. En **Source**, elige **GitHub** y selecciona este repositorio y la rama `main`.
-3. En **Build**, elige **Dockerfile** con la ruta `Dockerfile`.
-4. Mantén el dominio actual y el puerto interno **8080**.
-5. Mantén el volumen persistente montado en **`/data`**.
-6. Pulsa **Deploy**.
-7. Comprueba `/healthz` y abre la página para verificar que se ve la versión nueva.
+## Licencias
 
-Las actualizaciones futuras se hacen subiendo los cambios a `main` y volviendo a desplegar, o activando el despliegue automático si se desea.
-
-## Estructura
-
-```text
-.
-├── Dockerfile
-├── README.md
-├── app.py
-└── public/
-    ├── index.html
-    └── assets/
-        ├── index-*.css
-        └── index-*.js
-```
-
-## Estado
-
-Versión preparada: **v19**. La web pública puede seguir mostrando una versión anterior hasta completar el despliegue desde GitHub y verificar `/healthz`.
+Ver `public/licencias.txt` (three.js, postprocessing, Marcellus e imágenes de la NASA).

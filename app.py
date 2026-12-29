@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""La Pregunta Infinita — juego público (v22 seguridad).
+"""La Pregunta Infinita — web pública (v23 viaje).
 
-Sirve la aplicación web de La Pregunta Infinita (portada cristal,
-tarjetas con banners y DEVORA con HUD COLAPSO/misión) y guarda el
-ranking en SQLite dentro de DATA_DIR (/data en EasyPanel).
+Sirve la portada con «El viaje» y conserva el ranking de versiones
+anteriores en SQLite dentro de DATA_DIR (/data en EasyPanel).
 Sin datos personales: solo el nombre que escriba cada jugador.
 """
-import ipaddress, json, os, re, sqlite3, threading, time
+import gzip, io, ipaddress, json, os, re, sqlite3, threading, time
 from datetime import datetime, timezone
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
@@ -119,7 +118,27 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
        "form-action 'self'; frame-ancestors 'none'")
 
 
+# Textos listos en memoria y comprimidos: el código viaja en una cuarta parte.
+TEXTOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+          ".txt": "text/plain; charset=utf-8"}
+MEMORIA = {}
+
+
+def carga_textos():
+    for base, _, nombres in os.walk(ROOT):
+        for n in nombres:
+            ext = os.path.splitext(n)[1]
+            if ext in TEXTOS:
+                p = os.path.join(base, n)
+                with open(p, "rb") as f:
+                    b = f.read()
+                ruta = "/" + os.path.relpath(p, ROOT).replace(os.sep, "/")
+                MEMORIA[ruta] = (TEXTOS[ext], b, gzip.compress(b, 9, mtime=0))
+
+
 class H(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
+                      ".webp": "image/webp", ".woff2": "font/woff2"}
     server_version = "LaPreguntaInfinita"
     sys_version = ""
     timeout = 10  # conexiones colgadas fuera
@@ -134,6 +153,44 @@ class H(SimpleHTTPRequestHandler):
         self.send_error(404)
         return None
 
+    def origen(self):
+        """Dirección pública para la vista previa al compartir el enlace."""
+        fija = os.environ.get("PUBLIC_URL", "").rstrip("/")
+        if re.fullmatch(r"https?://[A-Za-z0-9.-]+(:\d+)?", fija):
+            return fija
+        host = self.headers.get("Host", "")
+        if not re.fullmatch(r"[A-Za-z0-9.-]+(:\d+)?", host):
+            return ""
+        local = host.split(":")[0] in ("localhost", "127.0.0.1")
+        return ("http://" if local else "https://") + host
+
+    def send_head(self):
+        ruta = urlparse(self.path).path
+        if ruta == "/":
+            ruta = "/index.html"
+        if ruta not in MEMORIA:
+            return super().send_head()
+        tipo, plano, comprimido = MEMORIA[ruta]
+        usa = "gzip" in self.headers.get("Accept-Encoding", "")
+        if ruta == "/index.html":
+            plano = plano.replace(b"__ORIGEN__", self.origen().encode())
+            comprimido = gzip.compress(plano, 6) if usa else b""
+        b = comprimido if usa else plano
+        self.send_response(200)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Vary", "Accept-Encoding")
+        if usa:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        return io.BytesIO(b)
+
+    codigo = 0
+
+    def send_response(self, code, message=None):
+        self.codigo = code  # un error no se guarda en la caché del navegador
+        super().send_response(code, message)
+
     def end_headers(self):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -143,8 +200,8 @@ class H(SimpleHTTPRequestHandler):
                          "camera=(), microphone=(), geolocation=(), payment=()")
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
         self.send_header("Strict-Transport-Security", "max-age=31536000")
-        if urlparse(self.path).path.startswith("/assets/"):
-            self.send_header("Cache-Control", "public, max-age=604800")
+        if self.codigo in (200, 304) and urlparse(self.path).path.startswith("/assets/"):
+            self.send_header("Cache-Control", "public, max-age=31536000, immutable")
         else:
             self.send_header("Cache-Control", "no-cache")
         super().end_headers()
@@ -160,7 +217,7 @@ class H(SimpleHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         if u.path == "/healthz":
-            return self.send_json({"ok": True, "version": "v22-seguridad", "questions": 100})
+            return self.send_json({"ok": True, "version": "v23-viaje"})
         if u.path == "/api/ranking":  # compatibilidad v<=14
             mode = parse_qs(u.query).get("mode", ["preguntas"])[0]
             mode = {"colapso": "libre"}.get(mode, mode)
@@ -170,8 +227,6 @@ class H(SimpleHTTPRequestHandler):
             return self.send_json({"ranking": [
                 {"name": s["name"], "score": s["score"], "correct": s["level"],
                  "total": 5 if mode == "preguntas" else 0} for s in data["scores"]]})
-        if u.path == "/":
-            self.path = "/index.html"
         return super().do_GET()
 
     def do_POST(self):
@@ -245,5 +300,6 @@ class Server(ThreadingHTTPServer):
 
 if __name__ == "__main__":
     db().close()
+    carga_textos()
     print(f"Escuchando en {PORT}", flush=True)
     Server(("0.0.0.0", PORT), H).serve_forever()
