@@ -1,6 +1,8 @@
 La Pregunta Infinita: licencias de lo que usa esta web
 
-Imágenes de partida: NASA (Black Marble, Blue Marble, CGI Moon Kit, Deep Star Maps 2020) y NASA/JPL/Space Science Institute (Júpiter, PIA07782; anillos de Saturno, PIA08389). La NASA no patrocina ni respalda esta web.
+Mapas de partida: NASA (Black Marble, Blue Marble, nubes VIIRS, CGI Moon Kit, Deep Star Maps 2020), NASA/JPL/Space Science Institute (Júpiter, PIA07782; anillos de Saturno, PIA08389), NASA/JPL y USGS (Marte), NASA/Johns Hopkins APL/Carnegie Institution (Mercurio, PIA17386) y NASA/JHUAPL/SwRI (Plutón, PIA11707). La portada del capítulo 3 se inspira en los Acantilados Cósmicos del telescopio James Webb: NASA, ESA, CSA, STScI.
+
+Las portadas y algunas texturas se han creado con inteligencia artificial. La NASA no patrocina ni respalda esta web.
 
 ============================================================
 

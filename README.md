@@ -10,9 +10,7 @@ Este repositorio contiene su página web: una portada con **El viaje**, un dato 
 
 ## El viaje
 
-Un viaje de dos minutos en nave: la Tierra de noche, Júpiter, los anillos de Saturno, un agujero de gusano, un agujero negro y un mundo desconocido. Se maneja con un dedo, el ratón o las flechas.
-
-Pasa cerca de los planetas para coger velocidad: cuanto más te acercas, más corres; si te acercas demasiado, caes. Dos relojes comparan el tiempo a bordo y en la Tierra.
+Un viaje libre en nave de 48 paradas, desde la Tierra hasta Sagitario A*, el agujero negro del centro de la galaxia. Cinco capítulos, 144 descubrimientos con su sello y cinco secretos. Se maneja con el dedo, el ratón o las flechas, y la partida se guarda sola en el dispositivo.
 
 También hay un juego de preguntas: cinco frases por partida, de una lista de 67, para distinguir hecho, hipótesis y filosofía.
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""La Pregunta Infinita — web pública (v28 misión).
+"""La Pregunta Infinita — web pública (v45, el viaje al centro de la galaxia).
 
-Sirve la portada con «El viaje» y conserva el ranking de versiones
+Sirve la portada (index.html) y el viaje (viaje.html), y conserva el ranking de versiones
 anteriores en SQLite dentro de DATA_DIR (/data en EasyPanel).
 Sin datos personales: solo el nombre que escriba cada jugador y, aparte,
 cuántos viajes se hacen cada día (sumas, sin saber de quién).
 """
-import gzip, hmac, html, io, ipaddress, json, os, re, sqlite3, threading, time
+import gzip, hmac, html, io, ipaddress, json, os, re, sqlite3, sys, threading, time
 from datetime import datetime, timezone
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
@@ -37,7 +37,7 @@ def db():
 
 
 # --- Contador anónimo: un total por día y suceso. No guarda IP, navegador ni identificadores. ---
-SUCESOS = {"despega": "Despegan", "llega": "Llegan", "cae": "Caen", "comparte": "Tocan «Reta a alguien»",
+SUCESOS = {"despega": "Despegan", "llega": "Llegan", "cae": "Caen", "comparte": "Comparten",
            "reto": "Entran por un reto", "imagen": "Guardan su imagen", "video": "Van a un vídeo", "preguntas": "Abren las preguntas"}
 CLAVE = os.environ.get("CLAVE_CUENTAS", "")
 frenos, cerrojo = {}, threading.Lock()
@@ -89,15 +89,6 @@ def pagina_cuentas(clave=None):
             "text-align:right;border-bottom:1px solid #2a3566;font-weight:400;white-space:nowrap}th:first-child{text-align:left}"
             "input,button{font:inherit;padding:10px 14px}</style><h1>Viajes</h1>" + tabla + form
             + "<p>Solo totales por día. No se guarda quién.</p></html>").encode()
-
-
-def reloj(d):
-    """Mismo texto que en el juego: días, meses o años."""
-    if d < 60:
-        return f"{d} día" if d == 1 else f"{d} días"
-    if d < 730:
-        return f"{int(d / 30.44)} meses"
-    return f"{d / 365.25:.1f} años".replace(".", ",") if d < 3653 else f"{int(d / 365.25)} años"
 
 
 def mode_filter(mode, day):
@@ -185,11 +176,8 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
 
 # Textos listos en memoria y comprimidos: el código viaja en una cuarta parte.
 TEXTOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-          ".txt": "text/plain; charset=utf-8"}
+          ".txt": "text/plain; charset=utf-8", ".webmanifest": "application/manifest+json; charset=utf-8"}
 MEMORIA = {}
-
-
-OG_TITULO = 'og:title" content="¿Quién te esperará al volver?"'.encode()
 
 
 def carga_textos():
@@ -206,7 +194,7 @@ def carga_textos():
 
 class H(SimpleHTTPRequestHandler):
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
-                      ".webp": "image/webp", ".woff2": "font/woff2", ".mp3": "audio/mpeg"}
+                      ".webp": "image/webp", ".woff2": "font/woff2", ".mp3": "audio/mpeg", ".mp4": "video/mp4"}
     server_version = "LaPreguntaInfinita"
     sys_version = ""
     timeout = 10  # conexiones colgadas fuera
@@ -236,16 +224,13 @@ class H(SimpleHTTPRequestHandler):
         ruta = urlparse(self.path).path
         if ruta == "/":
             ruta = "/index.html"
+        elif ruta in ("/viaje", "/viaje/"):
+            ruta = "/viaje.html"
         if ruta not in MEMORIA:
-            return super().send_head()
+            return self.trozo(ruta) or super().send_head()
         tipo, plano, comprimido = MEMORIA[ruta]
         usa = "gzip" in self.headers.get("Accept-Encoding", "")
         if ruta == "/index.html":
-            reto = parse_qs(urlparse(self.path).query).get("reto", [""])[0]
-            if re.fullmatch(r"[0-9]{1,6}", reto) and 1 <= int(reto) <= 400000:  # enlace de un reto: la vista previa lo cuenta
-                reto = int(reto)
-                plano = plano.replace(OG_TITULO, f'og:title" content="Alguien volvió {reloj(reto)} después. ¿Y tú?"'.encode(), 1)
-                plano = plano.replace(b'og:url" content="__ORIGEN__/"', f'og:url" content="__ORIGEN__/?reto={reto}"'.encode(), 1)
             plano = plano.replace(b"__ORIGEN__", self.origen().encode())
             comprimido = gzip.compress(plano, 6) if usa else b""
         b = comprimido if usa else plano
@@ -258,6 +243,33 @@ class H(SimpleHTTPRequestHandler):
         self.end_headers()
         return io.BytesIO(b)
 
+    def trozo(self, ruta):
+        """Parte de un vídeo: el iPhone no reproduce ninguno si el servidor no sabe dar trozos."""
+        m = re.fullmatch(r"bytes=(\d{0,12})-(\d{0,12})", self.headers.get("Range", ""))
+        if not m or not re.fullmatch(r"/assets/[A-Za-z0-9_-]+\.mp4", ruta) or m.group(0) == "bytes=-":
+            return None
+        p = os.path.join(ROOT, "assets", ruta.rsplit("/", 1)[1])
+        if not os.path.isfile(p):
+            return None
+        total, (a, z) = os.path.getsize(p), m.groups()
+        ini = int(a) if a else max(0, total - int(z))
+        fin = min(total - 1, int(z)) if a and z else total - 1
+        if ini > fin:
+            self.send_response(416)
+            self.send_header("Content-Range", f"bytes */{total}")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return io.BytesIO(b"")
+        with open(p, "rb") as f:
+            f.seek(ini)
+            b = f.read(fin - ini + 1)
+        self.send_response(206)
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Content-Range", f"bytes {ini}-{fin}/{total}")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        return io.BytesIO(b)
+
     codigo = 0
 
     def send_response(self, code, message=None):
@@ -266,6 +278,8 @@ class H(SimpleHTTPRequestHandler):
 
     def end_headers(self):
         self.send_header("X-Content-Type-Options", "nosniff")
+        if urlparse(self.path).path.endswith(".mp4"):
+            self.send_header("Accept-Ranges", "bytes")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy", CSP)
         self.send_header("X-Frame-Options", "DENY")
@@ -273,7 +287,7 @@ class H(SimpleHTTPRequestHandler):
                          "camera=(), microphone=(), geolocation=(), payment=()")
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
         self.send_header("Strict-Transport-Security", "max-age=31536000")
-        if self.codigo in (200, 304) and urlparse(self.path).path.startswith("/assets/"):
+        if self.codigo in (200, 206, 304) and urlparse(self.path).path.startswith("/assets/"):
             self.send_header("Cache-Control", "public, max-age=31536000, immutable")
         else:
             self.send_header("Cache-Control", "no-cache")
@@ -290,7 +304,7 @@ class H(SimpleHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         if u.path == "/healthz":
-            return self.send_json({"ok": True, "version": "v28-mision"})
+            return self.send_json({"ok": True, "version": "v45-galaxia"})
         if u.path == "/api/ranking":  # compatibilidad v<=14
             mode = parse_qs(u.query).get("mode", ["preguntas"])[0]
             mode = {"colapso": "libre"}.get(mode, mode)
@@ -381,6 +395,10 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
     request_queue_size = 64
     _slots = threading.BoundedSemaphore(64)
+
+    def handle_error(self, request, client_address):  # quien se va a mitad de una descarga no es un fallo
+        if not isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            super().handle_error(request, client_address)
 
     def process_request(self, request, client_address):
         if not self._slots.acquire(timeout=5):
