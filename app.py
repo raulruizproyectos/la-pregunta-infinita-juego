@@ -304,7 +304,7 @@ class H(SimpleHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         if u.path == "/healthz":
-            return self.send_json({"ok": True, "version": "v45-galaxia"})
+            return self.send_json({"ok": True, "version": "v46-cielo-real"})
         if u.path == "/api/ranking":  # compatibilidad v<=14
             mode = parse_qs(u.query).get("mode", ["preguntas"])[0]
             mode = {"colapso": "libre"}.get(mode, mode)
