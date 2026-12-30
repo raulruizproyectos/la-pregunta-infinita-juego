@@ -1,24 +1,22 @@
 #!/usr/bin/env python3
-"""La Pregunta Infinita — web pública (v45, el viaje al centro de la galaxia).
+"""La Pregunta Infinita — web pública (v48, el viaje al centro de la galaxia).
 
-Sirve la portada (index.html) y el viaje (viaje.html), y conserva el ranking de versiones
-anteriores en SQLite dentro de DATA_DIR (/data en EasyPanel).
-Sin datos personales: solo el nombre que escriba cada jugador y, aparte,
+Sirve la portada (index.html) y el viaje (viaje.html), y conserva, solo para leerlo, el ranking de versiones
+anteriores en SQLite dentro de DATA_DIR (/data en el servidor).
+Sin datos personales: solo cuenta
 cuántos viajes se hacen cada día (sumas, sin saber de quién).
 """
 import gzip, hmac, html, io, ipaddress, json, os, re, sqlite3, sys, threading, time
 from datetime import datetime, timezone
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, unquote
 
 PORT = int(os.environ.get("PORT", "8080"))
 DATA = os.environ.get("DATA_DIR", "/data")
 os.makedirs(DATA, exist_ok=True)
 DB = os.path.join(DATA, "ranking.db")
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "public")
-BAD = ["puta", "puto", "mierda", "cabron", "cabrón", "fuck", "shit", "nazi", "hitler"]
 MODES = ("libre", "diario", "preguntas")
-last_post = {}
 
 
 def db():
@@ -122,52 +120,6 @@ def leaderboard(mode, day):
     }
 
 
-def submit_score(args, ip):
-    now = time.time()
-    if len(last_post) > 1000:  # limpieza: no crecer sin límite
-        for k in [k for k, t in last_post.items() if now - t > 60]:
-            del last_post[k]
-    if now - last_post.get(ip, 0) < 3:
-        raise ValueError("Espera unos segundos antes de guardar otra puntuación.")
-    name = re.sub(r"[<>\x00-\x1f]", "", str(args.get("name", ""))).strip()[:24]
-    mode = args.get("mode")
-    score, level = args.get("score"), args.get("level")
-    day, duration = args.get("day"), args.get("durationSec")
-    if len(name) < 2 or any(b in name.lower() for b in BAD) or re.search(r"https?://|www\.", name.lower()):
-        raise ValueError("Escribe un nombre de al menos 2 caracteres")
-    if mode not in MODES:
-        raise ValueError("Modo no válido")
-    if not all(isinstance(x, int) and not isinstance(x, bool) for x in (score, level, duration)):
-        raise ValueError("Puntuación no válida")
-    if not (0 <= score <= 2_000_000 and 0 <= level <= 200 and 3 <= duration <= 7200):
-        raise ValueError("Puntuación fuera de rango")
-    if day is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(day)):
-        raise ValueError("Fecha no válida")
-    # Plausibilidad de puntuaciones: quiz máx. 750 y nivel = aciertos;
-    # DEVORA nivel = clase de agujero negro (1..7).
-    max_score = 750 if mode == "preguntas" else 1200 + duration * 420
-    max_level = 5 if mode == "preguntas" else 7
-    if score > max_score or level > max_level:
-        raise ValueError("Esa puntuación no encaja con la partida. Juega otra y vuelve a intentarlo.")
-    if mode != "libre" and not day:
-        raise ValueError("Falta el día del desafío.")
-    last_post[ip] = now
-    c = db()
-    cur = c.execute(
-        "INSERT INTO scores(name,mode,score,correct,total,created,level,day,duration)"
-        " VALUES(?,?,?,?,?,?,?,?,?)",
-        (name, mode, score, level, 5 if mode == "preguntas" else 0,
-         int(now), level, None if mode == "libre" else day, duration))
-    c.commit()
-    where, params = mode_filter(mode, day)
-    rank = c.execute(
-        f"SELECT COUNT(*)+1 r FROM scores WHERE {where} AND score>?",
-        params + [score]).fetchone()["r"]
-    total = c.execute(f"SELECT COUNT(*) n FROM scores WHERE {where}", params).fetchone()["n"]
-    c.close()
-    return {"id": cur.lastrowid, "rank": rank, "total": total}
-
-
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
        "img-src 'self' data:; font-src 'self' data:; connect-src 'self'; "
        "media-src 'self' data:; object-src 'none'; base-uri 'self'; "
@@ -226,6 +178,9 @@ class H(SimpleHTTPRequestHandler):
             ruta = "/index.html"
         elif ruta in ("/viaje", "/viaje/"):
             ruta = "/viaje.html"
+        if "\0" in unquote(ruta):  # dirección trucada
+            self.send_error(404)
+            return None
         if ruta not in MEMORIA:
             return self.trozo(ruta) or super().send_head()
         tipo, plano, comprimido = MEMORIA[ruta]
@@ -304,7 +259,7 @@ class H(SimpleHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         if u.path == "/healthz":
-            return self.send_json({"ok": True, "version": "v46-cielo-real"})
+            return self.send_json({"ok": True, "version": "v48-mando"})
         if u.path == "/api/ranking":  # compatibilidad v<=14
             mode = parse_qs(u.query).get("mode", ["preguntas"])[0]
             mode = {"colapso": "libre"}.get(mode, mode)
@@ -353,7 +308,7 @@ class H(SimpleHTTPRequestHandler):
         except Exception:
             return self.send_json({"error": "Datos no válidos"}, 400)
         if path == "/api/viaje":
-            if d.get("e") not in SUCESOS or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
+            if not isinstance(d.get("e"), str) or d["e"] not in SUCESOS or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin":
                 return self.send_json({"error": "Datos no válidos"}, 400)
             if not frena(("viaje", ip), 40):
                 try:
@@ -364,6 +319,8 @@ class H(SimpleHTTPRequestHandler):
         if path == "/actions":  # protocolo principal de la aplicación
             action, args = d.get("action"), d.get("args") or {}
             try:
+                if not isinstance(args, dict):
+                    raise ValueError("Datos no válidos")
                 if action == "leaderboard":
                     mode = args.get("mode")
                     if mode not in MODES:
@@ -372,22 +329,13 @@ class H(SimpleHTTPRequestHandler):
                     if day is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(day)):
                         raise ValueError("Fecha no válida")
                     return self.send_json({"data": leaderboard(mode, day)})
-                if action == "submitScore":
-                    return self.send_json({"data": submit_score(args, ip)})
+                if action == "submitScore":  # ranking antiguo: cerrado, los datos se conservan
+                    return self.send_json({"error": "Este ranking está cerrado"}, 410)
                 return self.send_json({"error": "Acción no válida"}, 404)
             except ValueError as e:
                 return self.send_json({"error": str(e)}, 400)
-        if path == "/api/score":  # compatibilidad v<=14
-            mode = {"colapso": "libre"}.get(d.get("mode"), d.get("mode"))
-            try:
-                r = submit_score({
-                    "name": d.get("name"), "mode": mode, "score": d.get("score"),
-                    "level": d.get("correct", 0), "day": None,
-                    "durationSec": max(3, int(d.get("durationSec", 60))),
-                }, ip)
-                return self.send_json({"ok": True, "rank": r["rank"]})
-            except (ValueError, TypeError) as e:
-                return self.send_json({"error": str(e)}, 400)
+        if path == "/api/score":  # ranking antiguo: cerrado, los datos se conservan
+            return self.send_json({"error": "Este ranking está cerrado"}, 410)
         return self.send_json({"error": "no"}, 404)
 
 
